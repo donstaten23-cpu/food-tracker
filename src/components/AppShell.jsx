@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import BottomNav from './BottomNav'
 import AddEntryModal from './AddEntryModal'
 import { LogContext } from '../context/LogContext'
-import { todayIso, suggestedMeal } from '../lib/nutrition'
+import { todayIso, suggestedMeal, validIsoDate } from '../lib/nutrition'
 
 // The four main tabs, in bottom-bar order. Swiping moves between them.
 const TABS = ['/', '/diary', '/foods', '/more']
@@ -14,8 +14,9 @@ const SWIPE_MAX_MS = 700
 export default function AppShell() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [version, setVersion] = useState(0)
-  const [adding, setAdding] = useState(null) // meal type while the dialog is open
+  const [adding, setAdding] = useState(null) // { meal, date } while the dialog is open
   const [toast, setToast] = useState(null)
   const swipe = useRef(null)
 
@@ -33,7 +34,12 @@ export default function AppShell() {
     window.scrollTo(0, 0)
   }, [pathname])
 
-  const openAdd = useCallback((meal) => setAdding(meal || suggestedMeal()), [])
+  // On the Diary, + logs to the day being viewed; everywhere else, to today.
+  const diaryDate = pathname === '/diary' ? validIsoDate(searchParams.get('date')) : null
+  const openAdd = useCallback(
+    (meal) => setAdding({ meal: meal || suggestedMeal(), date: diaryDate || todayIso() }),
+    [diaryDate]
+  )
   const ctx = useMemo(() => ({ version, openAdd }), [version, openAdd])
 
   function onTouchStart(e) {
@@ -72,8 +78,8 @@ export default function AppShell() {
 
       {adding && (
         <AddEntryModal
-          mealType={adding}
-          date={todayIso()}
+          mealType={adding.meal}
+          date={adding.date}
           onClose={() => setAdding(null)}
           onLogged={() => {
             setAdding(null)

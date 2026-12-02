@@ -97,7 +97,11 @@ export default function Home() {
         <span className="muted">{dateText}</span>
       </div>
 
-      <StreakBanner dates={dates} today={today} />
+      <StreakBanner
+        dates={dates}
+        today={today}
+        onSelectDay={(day) => navigate(day === today ? '/diary' : `/diary?date=${day}`)}
+      />
 
       <section className="home-card">
         <h2 className="home-card-title">Today</h2>
