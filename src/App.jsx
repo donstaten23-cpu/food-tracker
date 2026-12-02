@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Login from './pages/Login'
 import Onboarding from './pages/Onboarding'
@@ -8,7 +8,9 @@ import Recipes from './pages/Recipes'
 import History from './pages/History'
 import Weight from './pages/Weight'
 import Settings from './pages/Settings'
-import NavBar from './components/NavBar'
+import AppShell from './components/AppShell'
+import Home from './pages/Home'
+import More from './pages/More'
 import PullToRefresh from './components/PullToRefresh'
 
 function Gate() {
@@ -23,17 +25,19 @@ function Gate() {
   // fallback: refreshing on a BrowserRouter path like /history would 404.
   return (
     <HashRouter>
-      <NavBar />
-      <main className="app-main">
-        <Routes>
-          <Route path="/" element={<Today />} />
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/diary" element={<Today />} />
           <Route path="/foods" element={<Foods />} />
+          <Route path="/more" element={<More />} />
           <Route path="/recipes" element={<Recipes />} />
           <Route path="/history" element={<History />} />
           <Route path="/weight" element={<Weight />} />
           <Route path="/settings" element={<Settings />} />
-        </Routes>
-      </main>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
     </HashRouter>
   )
 }

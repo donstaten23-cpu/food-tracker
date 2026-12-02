@@ -63,3 +63,11 @@ export function dayLabel(offsetDays, isoDate) {
 export function round(n) {
   return Math.round(Number(n) || 0)
 }
+
+// Which meal to default to for the time of day (used by the + button).
+export function suggestedMeal(hour = new Date().getHours()) {
+  if (hour < 10) return 'breakfast'
+  if (hour < 15) return 'lunch'
+  if (hour < 21) return 'dinner'
+  return 'snack'
+}

@@ -1,6 +1,6 @@
 import { round, netCarbs } from '../lib/nutrition'
 
-function StatBar({ className, label, value, target, unit }) {
+export function StatBar({ className, label, value, target, unit }) {
   const pct = target > 0 ? (value / target) * 100 : 0
   return (
     <div className={`stat-bar ${className}`}>

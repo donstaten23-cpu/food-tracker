@@ -6,28 +6,8 @@ import { streakInfo } from '../lib/streak'
 import MealSection from '../components/MealSection'
 import TargetBar from '../components/TargetBar'
 import AddEntryModal from '../components/AddEntryModal'
-import StreakBanner from '../components/StreakBanner'
-
-// Every date this user has logged food on (for the streak). Pages through
-// the results because the API returns at most 1000 rows per request.
-async function fetchLoggedDates(userId, householdId) {
-  const since = dateFromOffset(-400)
-  const dates = new Set()
-  for (let page = 0; page < 10; page++) {
-    const { data, error } = await supabase
-      .from('food_entries')
-      .select('logged_date')
-      .eq('household_id', householdId)
-      .eq('user_id', userId)
-      .gte('logged_date', since)
-      .order('logged_date', { ascending: false })
-      .range(page * 1000, page * 1000 + 999)
-    if (error || !data) break
-    for (const row of data) dates.add(row.logged_date)
-    if (data.length < 1000) break
-  }
-  return [...dates]
-}
+import { fetchLoggedDates } from '../lib/loggedDates'
+import { useLog } from '../context/LogContext'
 
 export default function Today() {
   const { user, household } = useAuth()
@@ -37,7 +17,6 @@ export default function Today() {
   const [loading, setLoading] = useState(true)
   const [addingMeal, setAddingMeal] = useState(null)
   const [dayOffset, setDayOffset] = useState(0)
-  const [loggedDates, setLoggedDates] = useState([])
   const [freshIds, setFreshIds] = useState(() => new Set()) // entries just added, for the pop animation
   const [toast, setToast] = useState(null)
   const knownIds = useRef(null) // entry ids from the previous load of the same day
@@ -71,7 +50,6 @@ export default function Today() {
     const loaded = entriesRes.data || []
     setEntries(loaded)
     setTarget(targetRes.data)
-    setLoggedDates(dates)
 
     // Anything not there on the previous load of this same day is new.
     const ids = new Set(loaded.map((e) => e.id))
@@ -110,6 +88,15 @@ export default function Today() {
 
   const refresh = useCallback(() => load(true), [load])
 
+  // Food logged from the bottom bar's + while on this page: reload in place.
+  const { version } = useLog()
+  const seenVersion = useRef(version)
+  useEffect(() => {
+    if (seenVersion.current === version) return
+    seenVersion.current = version
+    refresh()
+  }, [version, refresh])
+
   if (loading) return <p className="muted">Loading…</p>
 
   const totals = sumTotals(entries)
@@ -130,8 +117,6 @@ export default function Today() {
           </button>
         )}
       </div>
-
-      {dayOffset === 0 && <StreakBanner dates={loggedDates} today={todayIso()} />}
 
       <TargetBar totals={totals} target={target} />
 
