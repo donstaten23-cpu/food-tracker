@@ -8,6 +8,7 @@ export default function EntryRow({ entry, onChanged, onRepeat, repeated, showMea
   const [editing, setEditing] = useState(false)
   const [quantity, setQuantity] = useState(entry.quantity)
   const [saving, setSaving] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState('')
 
   function startEdit() {
@@ -42,7 +43,14 @@ export default function EntryRow({ entry, onChanged, onRepeat, repeated, showMea
   }
 
   async function handleDelete() {
-    await supabase.from('food_entries').delete().eq('id', entry.id)
+    if (leaving) return
+    // Slide the row out while the delete runs; if it fails, slide it back.
+    setLeaving(true)
+    const [{ error: deleteErr }] = await Promise.all([
+      supabase.from('food_entries').delete().eq('id', entry.id),
+      new Promise((resolve) => setTimeout(resolve, 320)),
+    ])
+    if (deleteErr) return setLeaving(false)
     onChanged()
   }
 
@@ -74,7 +82,7 @@ export default function EntryRow({ entry, onChanged, onRepeat, repeated, showMea
   }
 
   return (
-    <li className={isNew ? 'entry-new' : undefined}>
+    <li className={[isNew && 'entry-new', leaving && 'leaving'].filter(Boolean).join(' ') || undefined}>
       <button type="button" className="entry-desc" onClick={startEdit}>
         {showMealType && `[${entry.meal_type}] `}
         {entry.quantity} {entry.unit} {entry.description}

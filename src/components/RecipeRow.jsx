@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { round, scaleMacros, sumMacros, netCarbs } from '../lib/nutrition'
 
 export default function RecipeRow({ recipe, onEdit, onChanged }) {
+  const [leaving, setLeaving] = useState(false)
   const totals = sumMacros(recipe.recipe_ingredients || [])
   const perServing = scaleMacros(totals, 1 / (Number(recipe.servings) || 1))
 
@@ -9,11 +11,14 @@ export default function RecipeRow({ recipe, onEdit, onChanged }) {
     if (!window.confirm(`Delete "${recipe.name}"? Past log entries keep their numbers.`)) return
     const { error } = await supabase.from('recipes').delete().eq('id', recipe.id)
     if (error) return window.alert(error.message)
+    // Slide the row out, then refresh the list.
+    setLeaving(true)
+    await new Promise((resolve) => setTimeout(resolve, 320))
     onChanged()
   }
 
   return (
-    <li className="food-row">
+    <li className={`food-row${leaving ? ' leaving' : ''}`}>
       <div className="food-info">
         <span>{recipe.name}</span>
         <span className="muted small">

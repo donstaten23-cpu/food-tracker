@@ -999,6 +999,28 @@ button:active:not(:disabled) {
   filter: brightness(1.08);
 }
 
+/* Deleting: the row tints red, slides out, and the gap closes. */
+@keyframes row-out {
+  0% { opacity: 1; transform: translateX(0); max-height: 160px; background: #fef2f2; }
+  45% { opacity: 0.6; transform: translateX(24px); background: #fee2e2; }
+  100% {
+    opacity: 0;
+    transform: translateX(80px);
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    margin: 0;
+    border-width: 0;
+  }
+}
+
+.entry-list li.leaving,
+.food-row.leaving {
+  animation: row-out 0.32s ease-in forwards;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
