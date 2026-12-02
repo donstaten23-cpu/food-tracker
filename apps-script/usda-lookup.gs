@@ -18,6 +18,12 @@
  *   - Foods tools > Add checked results to Foods.
  *   - Publish the Foods tab as CSV (File > Share > Publish to web) and sync
  *     it into the tracker.
+ *
+ * Servings: results come back in everyday units, not grams. Generic foods use
+ * a typical-size table (HOUSEHOLD, below) and the unit says so, e.g.
+ * "slice (typical, ~28 g)", which shows in the tracker next to the food.
+ * Branded foods use the label's own serving. Foods with no match stay per
+ * 100 g. Add or tweak rows in HOUSEHOLD to fit what you eat.
  */
 
 var SEARCH_SHEET = 'Search';
@@ -154,20 +160,15 @@ function searchUsda_(query, key) {
 function foodToResultRow_(query, food) {
   var nutrients = food.foodNutrients || [];
 
-  // Default: per 100 g. Branded foods with a gram/ml serving size are
-  // scaled to that serving, which is closer to how people log them.
-  var quantity = 100;
-  var unit = 'g';
-  var servingUnit = String(food.servingSizeUnit || '').toLowerCase();
-  if (
-    food.dataType === 'Branded' &&
-    food.servingSize > 0 &&
-    (servingUnit === 'g' || servingUnit === 'grm' || servingUnit === 'ml' || servingUnit === 'mlt')
-  ) {
-    quantity = round_(food.servingSize);
-    unit = servingUnit.charAt(0) === 'g' ? 'g' : 'ml';
-  }
-  var scale = quantity / 100;
+  // USDA nutrients are per 100 g. Convert to an everyday serving:
+  //   - Branded: the label's own household serving ("1 slice (28g)").
+  //   - Generic: the typical-size table below (slice, thigh, cup, ...).
+  //   - Anything unmatched stays per 100 g.
+  // The unit text carries a "typical" note, so it shows up in the tracker.
+  var serving = householdServing_(food, query) || { quantity: 100, unit: 'g', grams: 100 };
+  var quantity = serving.quantity;
+  var unit = serving.unit;
+  var scale = serving.grams / 100;
 
   var kcal = nutrientValue_(nutrients, NUTRIENT.energyKcal);
   if (kcal === null) {
@@ -192,6 +193,190 @@ function foodToResultRow_(query, food) {
     round_((nutrientValue_(nutrients, NUTRIENT.fiber) || 0) * scale),
     round_((nutrientValue_(nutrients, NUTRIENT.fat) || 0) * scale),
   ];
+}
+
+// ---------- Household servings ----------
+
+// [pattern, quantity, unit, grams for that amount (raw), grams (cooked; defaults to raw)]
+// Matched against the USDA description, first match wins, so specific
+// entries come before general ones. Weights are typical, not exact.
+var HOUSEHOLD = [
+  // Specific things that would otherwise match a general rule below
+  [/lemon juice|lime juice/, 1, 'tbsp', 15],
+  [/\bjuice\b/, 1, 'cup', 248],
+  [/peanut butter|almond butter|nut butter/, 2, 'tbsp', 32],
+  [/\bcookie|biscuit/, 1, 'cookie', 16],
+  [/hummus/, 2, 'tbsp', 30],
+  [/popcorn/, 3, 'cups', 24],
+  [/tortilla chips|corn chips/, 1, 'handful (~1 oz)', 28],
+  [/potato chips|chips, potato/, 1, 'handful (~1 oz)', 28],
+  [/pretzel/, 1, 'handful', 28],
+  [/french fr|fries/, 1, 'medium order', 117],
+  [/pizza/, 1, 'slice', 107],
+  [/ice cream/, 0.5, 'cup', 66],
+  [/granola/, 0.5, 'cup', 55],
+  [/dark chocolate|chocolate, dark/, 1, 'square', 10],
+  [/cola|carbonated beverage/, 1, 'can', 368],
+
+  // Bread and grains
+  [/tortilla.*corn|corn.*tortilla/, 1, 'tortilla', 26],
+  [/tortilla/, 1, 'tortilla', 49],
+  [/english muffin/, 1, 'muffin', 57],
+  [/bagel/, 1, 'bagel', 105],
+  [/bread(?!crumb)/, 1, 'slice', 28],
+  [/brown rice/, 1, 'cup', 195],
+  [/\brice\b/, 1, 'cup', 158],
+  [/quinoa/, 1, 'cup', 185],
+  [/\boats?\b|oatmeal/, 0.5, 'cup', 40],
+  [/pasta|spaghetti|macaroni|noodle/, 1, 'cup', 140],
+  [/sweet potato/, 1, 'medium', 130],
+  [/potato/, 1, 'medium', 170],
+  [/\bcorn\b.*sweet|sweet.*\bcorn\b/, 1, 'ear', 100],
+
+  // Meat, fish, eggs, protein
+  [/egg white/, 1, 'egg white', 33],
+  [/egg yolk/, 1, 'egg yolk', 17],
+  [/\beggs?\b/, 1, 'large egg', 50],
+  [/chicken.*thigh|thigh.*chicken/, 1, 'thigh', 115, 90],
+  [/chicken.*breast|breast.*chicken/, 1, 'breast', 175, 140],
+  [/chicken.*drumstick|drumstick/, 1, 'drumstick', 110, 75],
+  [/chicken.*wing|wing.*chicken/, 1, 'wing', 40, 28],
+  [/bacon/, 1, 'slice', 14, 8],
+  [/sausage/, 1, 'link', 45, 40],
+  [/ground beef|beef.*ground/, 1, 'patty (quarter-pound raw)', 113, 85],
+  [/ground turkey|turkey.*ground/, 1, 'patty (quarter-pound raw)', 113, 85],
+  [/steak|beef.*(sirloin|ribeye|loin|strip)/, 1, 'steak', 225, 170],
+  [/pork.*chop|\bchop\b/, 1, 'chop', 150, 100],
+  [/pork.*tenderloin|tenderloin/, 1, 'palm-sized serving', 115],
+  [/salmon/, 1, 'fillet', 170, 140],
+  [/\btuna\b/, 1, 'can', 140],
+  [/shrimp/, 10, 'large shrimp', 90, 85],
+  [/\bcod\b|tilapia|haddock|catfish|fish/, 1, 'fillet', 170, 140],
+  [/tofu/, 0.5, 'cup', 126],
+  [/tempeh/, 0.5, 'cup', 83],
+  [/luncheon|deli|sliced/, 4, 'slices', 56],
+  [/lentil/, 0.5, 'cup', 96, 100],
+  [/bean|chickpea|garbanzo/, 0.5, 'cup', 90, 125],
+
+  // Vegetables
+  [/spinach/, 1, 'cup', 30],
+  [/kale/, 1, 'cup', 67],
+  [/carrot/, 1, 'medium carrot', 61],
+  [/cucumber/, 1, 'cup (sliced)', 104],
+  [/tomato/, 1, 'medium tomato', 123],
+  [/pepper.*sweet|sweet.*pepper|bell pepper/, 1, 'medium pepper', 120],
+  [/onion/, 1, 'medium onion', 110],
+  [/mushroom/, 1, 'cup (sliced)', 70],
+  [/zucchini|squash.*summer/, 1, 'medium zucchini', 196],
+  [/cauliflower/, 1, 'cup', 107, 124],
+  [/broccoli/, 1, 'cup', 91, 156],
+  [/asparagus/, 6, 'spears', 96],
+  [/lettuce/, 1, 'cup', 47],
+  [/collard/, 1, 'cup', 36, 190],
+  [/green beans|snap beans/, 1, 'cup', 110, 125],
+  [/brussels sprouts/, 1, 'cup', 88, 156],
+  [/celery/, 1, 'stalk', 40],
+  [/avocado/, 1, 'avocado', 200],
+
+  // Fruit
+  [/banana/, 1, 'medium banana', 118],
+  [/\bapple\b|apples/, 1, 'medium apple', 182],
+  [/orange/, 1, 'medium orange', 131],
+  [/strawberr/, 1, 'cup', 152],
+  [/blueberr/, 1, 'cup', 148],
+  [/grape/, 1, 'cup', 151],
+  [/watermelon/, 1, 'cup (diced)', 152],
+  [/pineapple/, 1, 'cup (chunks)', 165],
+  [/mango/, 1, 'cup (chunks)', 165],
+  [/peach/, 1, 'medium peach', 150],
+  [/\bpear\b|pears/, 1, 'medium pear', 178],
+  [/raspberr/, 1, 'cup', 123],
+
+  // Dairy, fats, condiments, nuts
+  [/cottage cheese/, 0.5, 'cup', 113],
+  [/cream cheese/, 1, 'tbsp', 14.5],
+  [/parmesan/, 1, 'tbsp', 5],
+  [/mozzarella/, 0.25, 'cup (shredded)', 28],
+  [/cheese/, 1, 'slice', 28],
+  [/sour cream/, 1, 'tbsp', 12],
+  [/half and half|cream, fluid|half & half/, 1, 'tbsp', 15],
+  [/milk/, 1, 'cup', 244],
+  [/yogurt/, 1, 'cup', 245],
+  [/\bbutter\b/, 1, 'tbsp', 14],
+  [/\boil\b/, 1, 'tbsp', 13.6],
+  [/mayonnaise/, 1, 'tbsp', 14],
+  [/ketchup|catsup/, 1, 'tbsp', 17],
+  [/mustard/, 1, 'tsp', 5],
+  [/soy sauce/, 1, 'tbsp', 16],
+  [/\bhoney\b/, 1, 'tbsp', 21],
+  [/maple/, 1, 'tbsp', 20],
+  [/\bsugars?\b/, 1, 'tsp', 4],
+  [/salsa|pico/, 2, 'tbsp', 32],
+  [/chia/, 1, 'tbsp', 12],
+  [/flaxseed/, 1, 'tbsp', 7],
+  [/sunflower/, 0.25, 'cup', 35],
+  [/walnut/, 1, 'handful (~14 halves)', 28],
+  [/almond/, 1, 'handful (~23 almonds)', 28],
+  [/cashew/, 1, 'handful (~18 cashews)', 28],
+  [/peanut/, 1, 'handful', 28],
+];
+
+var COOKED_WORDS = /cooked|roasted|boiled|baked|grilled|fried|broiled|steamed|canned|drained|braised/;
+
+// Returns { quantity, unit, grams } for an everyday serving, or null to
+// leave the food per 100 g.
+function householdServing_(food, query) {
+  var desc = String(food.description || '').toLowerCase();
+
+  // Branded foods: use the label's own serving, e.g. "1 slice (28g)".
+  if (food.dataType === 'Branded' && food.servingSize > 0) {
+    var grams = food.servingSize;
+    var su = String(food.servingSizeUnit || '').toLowerCase();
+    var isMass = su === 'g' || su === 'grm';
+    var isVolume = su === 'ml' || su === 'mlt';
+    if (isMass || isVolume) {
+      var parsed = parseHousehold_(food.householdServingFullText);
+      var gramNote = round_(grams) + (isMass ? ' g' : ' ml');
+      if (parsed) {
+        return { quantity: parsed.quantity, unit: parsed.unit + ' (' + gramNote + ')', grams: grams };
+      }
+      return { quantity: round_(grams), unit: isMass ? 'g' : 'ml', grams: grams };
+    }
+  }
+
+  // Generic foods: typical-size table. Cooked vs raw comes from the
+  // description (or the search words if the description doesn't say).
+  var q = String(query || '').toLowerCase();
+  var cooked = COOKED_WORDS.test(desc) || (!/\braw\b/.test(desc) && COOKED_WORDS.test(q));
+
+  for (var i = 0; i < HOUSEHOLD.length; i++) {
+    var row = HOUSEHOLD[i];
+    if (!row[0].test(desc)) continue;
+    var g = cooked && row[4] !== undefined ? row[4] : row[3];
+    var unit = row[2];
+    // Volume measures are self-explanatory; counted things get a "typical" note.
+    if (!/^(cups?|tbsp|tsp)\b/.test(unit)) {
+      unit += ' (typical, ~' + g + ' g)';
+    }
+    return { quantity: row[1], unit: unit, grams: g };
+  }
+  return null;
+}
+
+// "1 CUP", "2 TBSP", "1/2 cup", "3 slices" -> { quantity, unit }
+function parseHousehold_(text) {
+  var m = String(text || '').trim().toLowerCase().match(/^(\d+\s+\d\/\d|\d+\/\d+|\d*\.?\d+)\s*(.*)$/);
+  if (!m || !m[2]) return null;
+  var qty;
+  if (m[1].indexOf('/') !== -1) {
+    var parts = m[1].split(/\s+/);
+    var frac = parts[parts.length - 1].split('/');
+    qty = (parts.length === 2 ? Number(parts[0]) : 0) + Number(frac[0]) / Number(frac[1]);
+  } else {
+    qty = Number(m[1]);
+  }
+  if (!(qty > 0)) return null;
+  return { quantity: round_(qty), unit: m[2].trim() };
 }
 
 function nutrientValue_(nutrients, ids) {
