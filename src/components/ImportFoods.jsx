@@ -5,6 +5,23 @@ import { parseCsv, foodsFromRows } from '../lib/csv'
 import { round } from '../lib/nutrition'
 
 const CHUNK_SIZE = 200
+const SHEET_URL_KEY = 'foodTracker.sheetCsvUrl'
+
+function loadSheetUrl() {
+  try {
+    return localStorage.getItem(SHEET_URL_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function saveSheetUrl(url) {
+  try {
+    localStorage.setItem(SHEET_URL_KEY, url)
+  } catch {
+    // Private mode etc. — the link just won't be remembered.
+  }
+}
 
 // Same food = same name + brand, ignoring case.
 const foodKey = (f) => `${f.name.trim().toLowerCase()}|${(f.brand || '').trim().toLowerCase()}`
@@ -15,16 +32,17 @@ export default function ImportFoods() {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [inputKey, setInputKey] = useState(0) // bumping this resets the file input
+  const [sheetUrl, setSheetUrl] = useState(loadSheetUrl)
 
-  async function handleFile(e) {
-    const file = e.target.files?.[0]
-    if (!file) return
+  // Shared by the file picker and "Sync from sheet": parse CSV text and
+  // work out what's new versus already in the household's catalog.
+  async function buildPreview(text) {
     setMessage('')
     setPreview(null)
     setBusy(true)
 
     try {
-      const { foods, errors } = foodsFromRows(parseCsv(await file.text()))
+      const { foods, errors } = foodsFromRows(parseCsv(text))
 
       // Skip anything already in the household's catalog, and repeats within
       // the file itself, so re-importing an edited file doesn't double up.
@@ -48,10 +66,42 @@ export default function ImportFoods() {
       }
       setPreview({ fresh, duplicates, errors })
     } catch (err) {
-      setMessage(`Couldn't read that file: ${err.message}`)
+      setMessage(`Couldn't read that CSV: ${err.message}`)
     } finally {
       setBusy(false)
     }
+  }
+
+  async function handleFile(e) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    await buildPreview(await file.text())
+  }
+
+  async function handleSync() {
+    const url = sheetUrl.trim()
+    if (!/^https:\/\//i.test(url)) {
+      setMessage('Paste the https:// link from Publish to web (CSV) first.')
+      return
+    }
+    saveSheetUrl(url)
+    setMessage('')
+    setPreview(null)
+    setBusy(true)
+
+    let text
+    try {
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      text = await res.text()
+    } catch (err) {
+      setBusy(false)
+      setMessage(
+        `Couldn't fetch the sheet (${err.message}). Check that the Foods tab is published as CSV and the link is correct.`
+      )
+      return
+    }
+    await buildPreview(text)
   }
 
   async function handleImport() {
@@ -101,6 +151,22 @@ export default function ImportFoods() {
       </p>
 
       <input key={inputKey} type="file" accept=".csv,text/csv" onChange={handleFile} disabled={busy} />
+
+      <h3>Sync from Google Sheet</h3>
+      <p className="muted small">
+        Paste the link from File → Share → Publish to web (choose the Foods tab and CSV). Foods
+        already in your list are skipped, so you can sync as often as you like.
+      </p>
+      <input
+        type="url"
+        placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv"
+        value={sheetUrl}
+        onChange={(e) => setSheetUrl(e.target.value)}
+        disabled={busy}
+      />
+      <button onClick={handleSync} disabled={busy || !sheetUrl.trim()}>
+        {busy ? 'Working…' : 'Sync from sheet'}
+      </button>
 
       {preview && (
         <div className="import-preview">
