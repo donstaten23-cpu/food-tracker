@@ -9,6 +9,7 @@ import History from './pages/History'
 import Weight from './pages/Weight'
 import Settings from './pages/Settings'
 import NavBar from './components/NavBar'
+import PullToRefresh from './components/PullToRefresh'
 
 function Gate() {
   const { session, household } = useAuth()
@@ -40,6 +41,7 @@ function Gate() {
 export default function App() {
   return (
     <AuthProvider>
+      <PullToRefresh />
       <Gate />
     </AuthProvider>
   )

@@ -19,6 +19,14 @@
  *   - Publish the Foods tab as CSV (File > Share > Publish to web) and sync
  *     it into the tracker.
  *
+ * Fixing foods you already have (listed per 100 g):
+ *   - In the tracker: Settings > "Download my foods as CSV".
+ *   - Paste those rows into the Foods tab (keep the header row).
+ *   - Foods tools > Convert 100 g foods to household units. Rows in g/ml with
+ *     no brand are changed to a typical serving and their numbers rescaled.
+ *   - Publish, then in the tracker sync with "Update foods I already have"
+ *     ticked. Foods you already logged keep the numbers they had.
+ *
  * Servings: results come back in everyday units, not grams. Generic foods use
  * a typical-size table (HOUSEHOLD, below) and the unit says so, e.g.
  * "slice (typical, ~28 g)", which shows in the tracker next to the food.
@@ -54,6 +62,7 @@ function onOpen() {
     .addItem('Set up sheets', 'setupSheets')
     .addItem('Look up foods', 'lookUpFoods')
     .addItem('Add checked results to Foods', 'addCheckedToFoods')
+    .addItem('Convert 100 g foods to household units', 'convertGramFoods')
     .addToUi();
 }
 
@@ -401,6 +410,63 @@ function tidyName_(text) {
 
 function round_(n) {
   return Math.round(n * 10) / 10;
+}
+
+// ---------- Convert existing gram-based foods ----------
+
+// Rewrites rows in the Foods tab that are listed in g or ml (e.g. "100 g") to
+// a typical household serving, rescaling calories and macros to match. Rows
+// with a brand are left alone, because the typical-size table is for generic
+// foods and a branded label serving is better found by looking the food up.
+function convertGramFoods() {
+  var foods = ensureSheet_(FOODS_SHEET, FOODS_HEADER);
+  var last = foods.getLastRow();
+  if (last < 2) {
+    SpreadsheetApp.getUi().alert('The Foods tab is empty. Paste your foods in first.');
+    return;
+  }
+
+  var range = foods.getRange(2, 1, last - 1, FOODS_HEADER.length);
+  var rows = range.getValues();
+  var converted = 0;
+  var skippedBrand = 0;
+  var unmatched = [];
+
+  rows.forEach(function (row) {
+    var qty = Number(row[2]);
+    var unit = String(row[3]).trim().toLowerCase();
+    if (!(qty > 0) || (unit !== 'g' && unit !== 'ml')) return; // already household
+
+    if (String(row[1]).trim()) {
+      skippedBrand++;
+      return;
+    }
+
+    var serving = householdServing_({ description: String(row[0]), dataType: 'Generic' }, '');
+    if (!serving) {
+      unmatched.push(String(row[0]));
+      return;
+    }
+
+    var factor = serving.grams / qty; // new serving as a multiple of the old one
+    row[2] = serving.quantity;
+    row[3] = serving.unit;
+    for (var c = 4; c < 9; c++) row[c] = round_((Number(row[c]) || 0) * factor);
+    converted++;
+  });
+
+  range.setValues(rows);
+
+  var summary = 'Converted ' + converted + ' food' + (converted === 1 ? '' : 's') + '.';
+  if (skippedBrand) summary += '\nLeft ' + skippedBrand + ' branded food(s) as they were.';
+  if (unmatched.length) {
+    summary +=
+      '\n\nNo typical serving known for ' + unmatched.length + ' (still in grams):\n' +
+      unmatched.slice(0, 15).join('\n') +
+      (unmatched.length > 15 ? '\n...and ' + (unmatched.length - 15) + ' more' : '') +
+      '\n\nEdit those by hand, or add a line for them to the HOUSEHOLD list in the script.';
+  }
+  SpreadsheetApp.getUi().alert(summary);
 }
 
 // ---------- Add to Foods ----------

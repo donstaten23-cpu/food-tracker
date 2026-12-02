@@ -140,5 +140,37 @@ export function foodsFromRows(rows) {
     })
   })
 
-  return { foods, errors }
+  return { foods, errors, columns: Object.keys(colIndex) }
+}
+
+const EXPORT_COLUMNS = ['name', 'brand', 'serving_qty', 'serving_unit', 'calories', 'protein_g', 'carbs_g', 'fiber_g', 'fat_g']
+const EXPORT_HEADER = ['name', 'brand', 'quantity', 'unit', 'calories', 'protein_g', 'carbs_g', 'fiber_g', 'fat_g']
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value)
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+// Foods -> CSV text in the same columns the importer reads, so an export can
+// be edited and imported straight back.
+export function foodsToCsv(foods) {
+  const lines = [EXPORT_HEADER.join(',')]
+  for (const food of foods) lines.push(EXPORT_COLUMNS.map((c) => csvCell(food[c])).join(','))
+  return lines.join('\n') + '\n'
+}
+
+const close = (a, b) => Math.abs(Number(a) - Number(b)) < 0.05
+
+// Which fields would change if `incoming` replaced `current`? Fiber is only
+// compared when the CSV actually has a fiber column, so a CSV without one
+// can't wipe fiber values you already have.
+export function changedFields(current, incoming, hasFiber) {
+  const changes = {}
+  if (!close(current.serving_qty, incoming.serving_qty)) changes.serving_qty = incoming.serving_qty
+  if ((current.serving_unit || '') !== incoming.serving_unit) changes.serving_unit = incoming.serving_unit
+  for (const k of ['calories', 'protein_g', 'carbs_g', 'fat_g']) {
+    if (!close(current[k], incoming[k])) changes[k] = incoming[k]
+  }
+  if (hasFiber && !close(current.fiber_g, incoming.fiber_g)) changes.fiber_g = incoming.fiber_g
+  return changes
 }
