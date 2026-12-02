@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
-import { parseCsv, foodsFromRows } from '../lib/csv'
+import { parseCsv, foodsFromRows, foodsToCsv, changedFields } from '../lib/csv'
 import { round } from '../lib/nutrition'
 
 const CHUNK_SIZE = 200
@@ -33,6 +33,7 @@ export default function ImportFoods() {
   const [message, setMessage] = useState('')
   const [inputKey, setInputKey] = useState(0) // bumping this resets the file input
   const [sheetUrl, setSheetUrl] = useState(loadSheetUrl)
+  const [updateExisting, setUpdateExisting] = useState(false)
 
   // Shared by the file picker and "Sync from sheet": parse CSV text and
   // work out what's new versus already in the household's catalog.
@@ -42,29 +43,39 @@ export default function ImportFoods() {
     setBusy(true)
 
     try {
-      const { foods, errors } = foodsFromRows(parseCsv(text))
+      const { foods, errors, columns = [] } = foodsFromRows(parseCsv(text))
+      const hasFiber = columns.includes('fiber_g')
 
       // Skip anything already in the household's catalog, and repeats within
       // the file itself, so re-importing an edited file doesn't double up.
       const { data: existing, error } = await supabase
         .from('foods')
-        .select('name, brand')
+        .select('id, name, brand, serving_qty, serving_unit, calories, protein_g, carbs_g, fiber_g, fat_g')
         .eq('household_id', household.id)
       if (error) throw error
 
-      const seen = new Set((existing || []).map(foodKey))
+      const byKey = new Map((existing || []).map((f) => [foodKey(f), f]))
+      const seen = new Set(byKey.keys())
       const fresh = []
       const duplicates = []
+      const updates = [] // existing foods whose values differ from the CSV
       for (const food of foods) {
         const key = foodKey(food)
         if (seen.has(key)) {
           duplicates.push(food)
+          const current = byKey.get(key)
+          // Only the first CSV row per food can update it.
+          if (current && !current.matched) {
+            current.matched = true
+            const changes = changedFields(current, food, hasFiber)
+            if (Object.keys(changes).length) updates.push({ id: current.id, current, food, changes })
+          }
         } else {
           seen.add(key)
           fresh.push(food)
         }
       }
-      setPreview({ fresh, duplicates, errors })
+      setPreview({ fresh, duplicates, updates, errors })
     } catch (err) {
       setMessage(`Couldn't read that CSV: ${err.message}`)
     } finally {
@@ -104,8 +115,32 @@ export default function ImportFoods() {
     await buildPreview(text)
   }
 
+  async function handleExport() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const { data, error } = await supabase
+        .from('foods')
+        .select('name, brand, serving_qty, serving_unit, calories, protein_g, carbs_g, fiber_g, fat_g')
+        .eq('household_id', household.id)
+        .order('name')
+      if (error) throw error
+      const blob = new Blob([foodsToCsv(data || [])], { type: 'text/csv' })
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'my-foods.csv'
+      link.click()
+      URL.revokeObjectURL(link.href)
+    } catch (err) {
+      setMessage(`Export failed: ${err.message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleImport() {
-    if (!preview?.fresh.length) return
+    const toUpdate = updateExisting ? preview?.updates || [] : []
+    if (!preview?.fresh.length && !toUpdate.length) return
     setBusy(true)
     setMessage('')
 
@@ -124,7 +159,21 @@ export default function ImportFoods() {
         const { error } = await supabase.from('foods').insert(rows.slice(i, i + CHUNK_SIZE))
         if (error) throw error
       }
-      setMessage(`Imported ${rows.length} food${rows.length === 1 ? '' : 's'}. They're in Quick add now.`)
+      // Updates change the catalog only; foods you've already logged keep the
+      // numbers they were logged with.
+      for (let i = 0; i < toUpdate.length; i += 20) {
+        const results = await Promise.all(
+          toUpdate
+            .slice(i, i + 20)
+            .map((u) => supabase.from('foods').update(u.changes).eq('id', u.id))
+        )
+        const failed = results.find((r) => r.error)
+        if (failed) throw failed.error
+      }
+      const parts = []
+      if (rows.length) parts.push(`${rows.length} new food${rows.length === 1 ? '' : 's'}`)
+      if (toUpdate.length) parts.push(`updated ${toUpdate.length}`)
+      setMessage(`Imported ${parts.join(', ')}. They're in Quick add now.`)
       setPreview(null)
       setInputKey((k) => k + 1)
     } catch (err) {
@@ -151,6 +200,14 @@ export default function ImportFoods() {
       </p>
 
       <input key={inputKey} type="file" accept=".csv,text/csv" onChange={handleFile} disabled={busy} />
+
+      <p className="muted small">
+        Want to tidy foods you already have, like turning 100 g entries into slices or pieces?{' '}
+        <button type="button" className="link-button" onClick={handleExport} disabled={busy}>
+          Download my foods as CSV
+        </button>
+        , fix it in the sheet, then sync with “Update foods I already have” ticked.
+      </p>
 
       <h3>Sync from Google Sheet</h3>
       <p className="muted small">
@@ -186,6 +243,33 @@ export default function ImportFoods() {
             )}
           </p>
 
+          {preview.updates.length > 0 && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={updateExisting}
+                  onChange={(e) => setUpdateExisting(e.target.checked)}
+                />{' '}
+                Update foods I already have ({preview.updates.length} differ from the sheet)
+              </label>
+              <ul className="import-list">
+                {preview.updates.slice(0, 8).map((u) => (
+                  <li key={u.id}>
+                    <span>{u.food.name}</span>
+                    <span className="muted small">
+                      {round(u.current.calories)} cal per {u.current.serving_qty} {u.current.serving_unit} →{' '}
+                      {round(u.food.calories)} per {u.food.serving_qty} {u.food.serving_unit}
+                    </span>
+                  </li>
+                ))}
+                {preview.updates.length > 8 && (
+                  <li className="muted small">…and {preview.updates.length - 8} more</li>
+                )}
+              </ul>
+            </>
+          )}
+
           {preview.fresh.length > 0 && (
             <ul className="import-list">
               {preview.fresh.slice(0, 8).map((f, i) => (
@@ -219,9 +303,21 @@ export default function ImportFoods() {
             </ul>
           )}
 
-          <button onClick={handleImport} disabled={busy || preview.fresh.length === 0}>
-            {busy ? 'Importing…' : `Import ${preview.fresh.length} food${preview.fresh.length === 1 ? '' : 's'}`}
-          </button>
+          {(() => {
+            const updateCount = updateExisting ? preview.updates.length : 0
+            const total = preview.fresh.length + updateCount
+            const label = [
+              preview.fresh.length ? `Import ${preview.fresh.length} new` : '',
+              updateCount ? `update ${updateCount}` : '',
+            ]
+              .filter(Boolean)
+              .join(' and ')
+            return (
+              <button onClick={handleImport} disabled={busy || total === 0}>
+                {busy ? 'Working…' : label ? label.charAt(0).toUpperCase() + label.slice(1) : 'Nothing to import'}
+              </button>
+            )
+          })()}
         </div>
       )}
 
