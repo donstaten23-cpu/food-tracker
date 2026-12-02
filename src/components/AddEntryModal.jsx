@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { round, scaleMacros, sumMacros } from '../lib/nutrition'
+import { servingOptions, convertQuantity } from '../lib/servings'
 
 const EMPTY_EXACT = {
   name: '',
@@ -28,6 +29,7 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
   const [favoritesLoading, setFavoritesLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [quantities, setQuantities] = useState({}) // food.id -> quantity typed in
+  const [units, setUnits] = useState({}) // food.id -> chosen unit key (see servingOptions)
 
   // --- recipes tab ---
   const [recipes, setRecipes] = useState([])
@@ -172,14 +174,24 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
   // quantity (e.g. "usually 1 banana" but logging 2 today).
   function handleQuickAdd(food) {
     const qty = Number(quantities[food.id] ?? food.serving_qty) || food.serving_qty
-    const ratio = qty / (food.serving_qty || 1)
+    let ratio = qty / (food.serving_qty || 1)
+    let unit = food.serving_unit
+
+    // A different unit was picked (e.g. grams instead of slices): scale by
+    // total grams against the grams in the food's stored serving.
+    const opts = servingOptions(food)
+    const chosen = opts?.options.find((o) => o.key === (units[food.id] ?? opts.base))
+    if (opts && chosen && chosen.key !== opts.base) {
+      ratio = (qty * chosen.gramsPerUnit) / opts.servingGrams
+      unit = chosen.label
+    }
 
     return run(async () => {
       await logEntry(
         {
           name: food.name,
           quantity: qty,
-          unit: food.serving_unit,
+          unit,
           calories: food.calories * ratio,
           protein_g: food.protein_g * ratio,
           carbs_g: food.carbs_g * ratio,
@@ -192,6 +204,20 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
       // already saved, so a failure here is deliberately not surfaced.
       await supabase.from('foods').update({ last_used_at: new Date().toISOString() }).eq('id', food.id)
     })
+  }
+
+  // Switching unit keeps the amount the same: 57 g -> 2 slices, and back.
+  function handleUnitChange(food, opts, newKey) {
+    const from = opts.options.find((o) => o.key === (units[food.id] ?? opts.base))
+    const to = opts.options.find((o) => o.key === newKey)
+    const qty = Number(quantities[food.id] ?? food.serving_qty)
+    setUnits({ ...units, [food.id]: newKey })
+    if (from && to && qty > 0) {
+      setQuantities({
+        ...quantities,
+        [food.id]: String(convertQuantity(qty, from.gramsPerUnit, to.gramsPerUnit)),
+      })
+    }
   }
 
   // Logs a recipe as one entry: total ingredient macros / servings the
@@ -264,7 +290,9 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
               <p className="muted">No match — add it under "New food".</p>
             )}
             <div className="favorites-list">
-              {filteredFavorites.map((food) => (
+              {filteredFavorites.map((food) => {
+                const opts = servingOptions(food)
+                return (
                 <div key={food.id} className="favorite-row">
                   <div className="favorite-info">
                     <span>
@@ -283,11 +311,26 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
                     onChange={(e) => setQuantities({ ...quantities, [food.id]: e.target.value })}
                     onClick={(e) => e.stopPropagation()}
                   />
+                  {opts && (
+                    <select
+                      className="favorite-unit"
+                      aria-label={`Unit for ${food.name}`}
+                      value={units[food.id] ?? opts.base}
+                      onChange={(e) => handleUnitChange(food, opts, e.target.value)}
+                    >
+                      {opts.options.map((o) => (
+                        <option key={o.key} value={o.key}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <button onClick={() => handleQuickAdd(food)} disabled={saving}>
                     Log
                   </button>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
