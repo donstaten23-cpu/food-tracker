@@ -21,6 +21,7 @@ export default function FoodRow({ food, allFoods, onChanged }) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState('')
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
@@ -91,12 +92,15 @@ export default function FoodRow({ food, allFoods, onChanged }) {
         "Couldn't delete this food. If someone else added it, run migration 0004 in Supabase so either of you can delete shared foods."
       )
     }
+    // Slide the row out, then refresh the list.
+    setLeaving(true)
+    await new Promise((resolve) => setTimeout(resolve, 320))
     onChanged()
   }
 
   if (!editing) {
     return (
-      <li className="food-row">
+      <li className={`food-row${leaving ? ' leaving' : ''}`}>
         <div className="food-info">
           <span>
             {food.name}
@@ -115,7 +119,7 @@ export default function FoodRow({ food, allFoods, onChanged }) {
   }
 
   return (
-    <li className="food-row editing">
+    <li className={`food-row editing${leaving ? ' leaving' : ''}`}>
       <form className="food-edit-form" onSubmit={save}>
         <label>
           Name
