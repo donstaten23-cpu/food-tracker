@@ -71,3 +71,16 @@ export function suggestedMeal(hour = new Date().getHours()) {
   if (hour < 21) return 'dinner'
   return 'snack'
 }
+
+// Parses a ?date=YYYY-MM-DD value; anything else is "no date".
+export function validIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null
+  return Number.isNaN(Date.parse(`${value}T00:00:00Z`)) ? null : value
+}
+
+// Whole days between today and an ISO date (negative = in the past).
+export function offsetFromIso(iso) {
+  const valid = validIsoDate(iso)
+  if (!valid) return 0
+  return Math.round((Date.parse(`${valid}T00:00:00Z`) - Date.parse(`${todayIso()}T00:00:00Z`)) / 86400000)
+}

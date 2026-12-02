@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
-import { MEAL_TYPES, MEAL_LABELS, sumTotals, round, dateFromOffset, dayLabel, todayIso } from '../lib/nutrition'
+import { MEAL_TYPES, MEAL_LABELS, sumTotals, round, dateFromOffset, dayLabel, todayIso, offsetFromIso } from '../lib/nutrition'
 import { streakInfo } from '../lib/streak'
 import MealSection from '../components/MealSection'
 import TargetBar from '../components/TargetBar'
@@ -16,7 +17,14 @@ export default function Today() {
   const [householdTotals, setHouseholdTotals] = useState([])
   const [loading, setLoading] = useState(true)
   const [addingMeal, setAddingMeal] = useState(null)
-  const [dayOffset, setDayOffset] = useState(0)
+  // The day being viewed lives in the URL (?date=YYYY-MM-DD) so Home can link
+  // straight to a past day and the bottom bar's + knows which day to log to.
+  const [params, setParams] = useSearchParams()
+  const dayOffset = offsetFromIso(params.get('date'))
+  const setDayOffset = (change) => {
+    const next = typeof change === 'function' ? change(dayOffset) : change
+    setParams(next === 0 ? {} : { date: dateFromOffset(next) }, { replace: true })
+  }
   const [freshIds, setFreshIds] = useState(() => new Set()) // entries just added, for the pop animation
   const [toast, setToast] = useState(null)
   const knownIds = useRef(null) // entry ids from the previous load of the same day
@@ -78,7 +86,7 @@ export default function Today() {
     setHouseholdTotals(Object.entries(byUser).map(([userId, calories]) => ({ userId, calories })))
 
     setLoading(false)
-  }, [household.id, user.id, date])
+  }, [household.id, user.id, date, setFreshIds, setToast])
 
   useEffect(() => {
     load()
