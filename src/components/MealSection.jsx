@@ -1,7 +1,7 @@
 import { round, sumTotals } from '../lib/nutrition'
 import EntryRow from './EntryRow'
 
-export default function MealSection({ label, entries, onAdd, onChanged }) {
+export default function MealSection({ label, entries, freshIds, onAdd, onChanged }) {
   const totals = sumTotals(entries)
 
   return (
@@ -14,7 +14,7 @@ export default function MealSection({ label, entries, onAdd, onChanged }) {
       {entries.length > 0 && (
         <ul className="entry-list">
           {entries.map((e) => (
-            <EntryRow key={e.id} entry={e} onChanged={onChanged} />
+            <EntryRow key={e.id} entry={e} isNew={freshIds?.has(e.id)} onChanged={onChanged} />
           ))}
         </ul>
       )}

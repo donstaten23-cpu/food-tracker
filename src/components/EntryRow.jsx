@@ -4,7 +4,7 @@ import { round } from '../lib/nutrition'
 
 // One logged entry. Tapping the description lets you fix the amount after
 // the fact — every macro scales with it, same ratio it was logged at.
-export default function EntryRow({ entry, onChanged, onRepeat, repeated, showMealType }) {
+export default function EntryRow({ entry, onChanged, onRepeat, repeated, showMealType, isNew }) {
   const [editing, setEditing] = useState(false)
   const [quantity, setQuantity] = useState(entry.quantity)
   const [saving, setSaving] = useState(false)
@@ -74,7 +74,7 @@ export default function EntryRow({ entry, onChanged, onRepeat, repeated, showMea
   }
 
   return (
-    <li>
+    <li className={isNew ? 'entry-new' : undefined}>
       <button type="button" className="entry-desc" onClick={startEdit}>
         {showMealType && `[${entry.meal_type}] `}
         {entry.quantity} {entry.unit} {entry.description}
