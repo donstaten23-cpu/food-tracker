@@ -3,7 +3,7 @@ import { HomeIcon, DiaryIcon, FoodsIcon, MoreIcon, PlusIcon } from './Icons'
 import { useLog } from '../context/LogContext'
 
 // Pages that live under the More tab, so it stays highlighted on them.
-const MORE_PATHS = ['/more', '/recipes', '/history', '/weight', '/settings']
+const MORE_PATHS = ['/more', '/goals', '/recipes', '/history', '/weight', '/settings']
 
 function Tab({ to, label, icon, end, active }) {
   return (

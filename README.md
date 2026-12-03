@@ -44,6 +44,9 @@ if it applies to you:
   (Quick add used to copy a food every time you logged it).
 - `0004_foods_delete_household.sql` — lets either household member delete a
   saved food from the Foods screen (originally only its creator could).
+- `0008_goals.sql` — adds the `goals` table for the "Working toward" card on
+  Home (goal weight, body fat %, A1C, or custom). Until it's run, Home shows a
+  "set a goal" prompt and the Goals page explains the one-time setup.
 
 ### 2. App environment
 
