@@ -6,6 +6,7 @@ import { useLog } from '../context/LogContext'
 import { MEAL_TYPES, MEAL_LABELS, sumTotals, netCarbs, round, todayIso, suggestedMeal } from '../lib/nutrition'
 import { fetchLoggedDates } from '../lib/loggedDates'
 import StreakBanner from '../components/StreakBanner'
+import GoalsStrip from '../components/GoalsStrip'
 import { StatBar } from '../components/TargetBar'
 
 const RING_RADIUS = 54
@@ -54,7 +55,7 @@ export default function Home() {
 
   const load = useCallback(async () => {
     const today = todayIso()
-    const [entriesRes, targetRes, dates, weightRes] = await Promise.all([
+    const [entriesRes, targetRes, dates, weightRes, goalsRes] = await Promise.all([
       supabase
         .from('food_entries')
         .select('meal_type, calories, protein_g, carbs_g, fat_g, fiber_g')
@@ -69,6 +70,8 @@ export default function Home() {
         .eq('user_id', user.id)
         .order('logged_date', { ascending: false })
         .limit(1),
+      // Fails harmlessly (empty) until the goals migration has been run.
+      supabase.from('goals').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
     ])
     setData({
       today,
@@ -76,6 +79,7 @@ export default function Home() {
       target: targetRes.data,
       dates,
       weight: weightRes.data?.[0] || null,
+      goals: goalsRes.data || [],
     })
   }, [household.id, user.id])
 
@@ -85,7 +89,7 @@ export default function Home() {
 
   if (!data) return <p className="muted">Loading…</p>
 
-  const { today, entries, target, dates, weight } = data
+  const { today, entries, target, dates, weight, goals } = data
   const totals = sumTotals(entries)
   const meal = suggestedMeal()
   const dateText = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
@@ -96,6 +100,8 @@ export default function Home() {
         <h1>{greeting()}</h1>
         <span className="muted">{dateText}</span>
       </div>
+
+      <GoalsStrip goals={goals} latestWeight={weight?.weight_lb ?? null} />
 
       <StreakBanner
         dates={dates}
