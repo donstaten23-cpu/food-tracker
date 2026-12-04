@@ -96,3 +96,41 @@ Cola,,1,can,140,0,39,0,0
 Orange juice,,1,cup,110,2,26,0.5,0
 Cheese pizza,,1,slice,285,12,36,2,10
 Deli turkey breast,,4,slices,60,10,2,0,1
+Sugar cookie (regular),,1,cookie,80,1,11,0,3.5
+Sugar cookie (frosted),,1,cookie,140,1,20,0,6
+Sugar cookie (large bakery-style),,1,cookie,230,2,31,0,11
+Chicken,Chipotle,1,serving (4 oz),180,32,0,0,7
+Steak,Chipotle,1,serving (4 oz),150,21,1,1,6
+Barbacoa,Chipotle,1,serving (4 oz),170,24,2,1,7
+Carnitas,Chipotle,1,serving (4 oz),210,23,0,0,12
+White rice,Chipotle,1,serving,210,4,40,1,4
+Brown rice,Chipotle,1,serving,210,4,36,2,6
+Black beans,Chipotle,1,serving,130,8,22,7,1.5
+Pinto beans,Chipotle,1,serving,130,8,21,8,1.5
+Fajita veggies,Chipotle,1,serving,20,1,5,1,0
+Fresh tomato salsa,Chipotle,1,serving,25,0,4,1,0
+Cheese,Chipotle,1,serving,110,6,1,0,8
+Sour cream,Chipotle,1,serving,110,2,2,0,9
+Guacamole,Chipotle,1,serving,230,2,8,6,22
+Chips,Chipotle,1,bag,540,7,73,7,25
+Flour tortilla (burrito),Chipotle,1,tortilla,320,8,50,3,9
+Classic chicken sandwich,Popeyes,1,sandwich,700,28,50,2,42
+Spicy chicken sandwich,Popeyes,1,sandwich,700,28,50,2,42
+"Bone-in chicken breast, mild",Popeyes,1,breast,440,39,16,1,24
+"Bone-in chicken thigh, mild",Popeyes,1,thigh,280,16,10,0,19
+"Bone-in chicken leg, mild",Popeyes,1,leg,170,13,5,0,11
+Cajun fries (regular),Popeyes,1,regular,270,3,31,3,15
+Red beans & rice (regular),Popeyes,1,regular,250,7,24,4,15
+Biscuit,Popeyes,1,biscuit,260,4,26,1,16
+French fries (small),McDonald's,1,small,230,3,30,3,11
+French fries (medium),McDonald's,1,medium,320,5,43,4,15
+French fries (large),McDonald's,1,large,480,7,65,6,23
+"Cheese pizza slice, medium (1/8)",Marco's Pizza,1,slice,220,10,28,1,7
+"Pepperoni pizza slice, medium (1/8)",Marco's Pizza,1,slice,270,12,28,1,12
+"Cheese pizza slice, large (1/8)",Marco's Pizza,1,slice,280,13,34,2,10
+"Pepperoni pizza slice, large (1/8)",Marco's Pizza,1,slice,330,15,34,2,15
+"ButterBurger, Original Single",Culver's,1,burger,390,20,38,1,17
+Crinkle cut fries (small),Culver's,1,small,220,3,32,3,9
+Crinkle cut fries (medium),Culver's,1,medium,350,4,50,4,14
+Crinkle cut fries (large),Culver's,1,large,430,5,62,5,18
+Wisconsin cheese curds (medium),Culver's,1,order,490,17,46,0,27
