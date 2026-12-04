@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 
 const LINKS = [
   { to: '/goals', emoji: '🎯', label: 'Goals', hint: 'Weight, body fat %, A1C and more' },
+  { to: '/calculator', emoji: '🧮', label: 'Macro calculator', hint: 'Work out your daily calories and macros' },
   { to: '/recipes', emoji: '🍲', label: 'Recipes', hint: 'Build meals from your foods' },
   { to: '/history', emoji: '📈', label: 'History', hint: 'Past days and averages' },
   { to: '/weight', emoji: '⚖️', label: 'Weight', hint: 'Log and chart your weight' },

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import ImportFoods from '../components/ImportFoods'
@@ -47,6 +48,9 @@ export default function Settings() {
 
       <section className="settings-section">
         <h2>Daily targets</h2>
+        <p className="muted small">
+          Not sure what to aim for? Try the <Link to="/calculator">macro calculator</Link>.
+        </p>
         <form onSubmit={handleSave} className="settings-form">
           <label>
             Calories

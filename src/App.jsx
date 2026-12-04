@@ -12,6 +12,7 @@ import AppShell from './components/AppShell'
 import Home from './pages/Home'
 import More from './pages/More'
 import Goals from './pages/Goals'
+import Calculator from './pages/Calculator'
 import PullToRefresh from './components/PullToRefresh'
 
 function Gate() {
@@ -33,6 +34,7 @@ function Gate() {
           <Route path="/foods" element={<Foods />} />
           <Route path="/more" element={<More />} />
           <Route path="/goals" element={<Goals />} />
+          <Route path="/calculator" element={<Calculator />} />
           <Route path="/recipes" element={<Recipes />} />
           <Route path="/history" element={<History />} />
           <Route path="/weight" element={<Weight />} />
