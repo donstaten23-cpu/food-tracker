@@ -65,7 +65,7 @@ export default function AppShell() {
   return (
     <LogContext.Provider value={ctx}>
       <header className="app-header">
-        <span className="nav-brand">Food Tracker</span>
+        <span className="nav-brand">Don's Macro Tracker</span>
       </header>
 
       <main className="app-main" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
