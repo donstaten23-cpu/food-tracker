@@ -27,7 +27,7 @@ export default function Login() {
   return (
     <div className="auth-screen">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <h1>Food Tracker</h1>
+        <h1>Don's Macro Tracker</h1>
         <p className="muted">
           {mode === 'signin' ? 'Sign in with your dashboard account.' : 'Create an account.'}
         </p>

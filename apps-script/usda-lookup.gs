@@ -1,5 +1,5 @@
 /**
- * USDA FoodData Central lookup for the food tracker.
+ * USDA FoodData Central lookup for Don's Macro Tracker.
  *
  * Paste this whole file into a Google Sheet's Apps Script editor
  * (Extensions > Apps Script), then:

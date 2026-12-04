@@ -1,4 +1,4 @@
-# Food Tracker
+# Don's Macro Tracker
 
 A shared calorie/macro tracker for two people. Enter a food's numbers once —
 from a nutrition label, a recipe you've calculated, wherever — and it's
