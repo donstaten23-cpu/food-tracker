@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
-import { ACTIVITY_LEVELS, GOALS, SPLITS, calculateMacros, inchesToCm, lbToKg } from '../lib/macros'
+import { ACTIVITY_LEVELS, GOALS, PROTEIN_LEVELS, SPLITS, calculateMacros, inchesToCm, lbToKg } from '../lib/macros'
 
 const STORAGE_KEY = 'foodTracker.macroCalc'
 const DEFAULTS = {
@@ -16,6 +16,7 @@ const DEFAULTS = {
   activityId: 'moderate',
   goalId: 'maintain',
   splitId: 'balanced',
+  proteinId: 'recommended',
 }
 
 function loadForm() {
@@ -106,10 +107,12 @@ export default function Calculator() {
       activityId: form.activityId,
       goalId: form.goalId,
       splitId: form.splitId,
+      proteinId: form.proteinId,
     })
   }, [form, us])
 
-  const split = SPLITS.find((s) => s.id === form.splitId) || SPLITS[0]
+  // Share of calories each macro ends up with, for display.
+  const pct = (grams, perGram) => (result ? Math.round(((grams * perGram) / result.calories) * 100) : 0)
 
   async function useAsTargets() {
     if (!result) return
@@ -199,11 +202,21 @@ export default function Calculator() {
             </select>
           </label>
           <label>
-            Macro split
+            Protein
+            <select value={form.proteinId} onChange={set('proteinId')}>
+              {PROTEIN_LEVELS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Carbs vs fat
             <select value={form.splitId} onChange={set('splitId')}>
               {SPLITS.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.label} ({s.carbs}% carbs / {s.protein}% protein / {s.fat}% fat)
+                  {s.label}
                 </option>
               ))}
             </select>
@@ -220,15 +233,15 @@ export default function Calculator() {
           <div className="calc-macros">
             <div className="stat-protein">
               <strong>{result.protein_g} g</strong>
-              <span className="muted small">Protein ({split.protein}%)</span>
+              <span className="muted small">Protein ({pct(result.protein_g, 4)}%)</span>
             </div>
             <div className="stat-carbs">
               <strong>{result.carbs_g} g</strong>
-              <span className="muted small">Net carbs ({split.carbs}%)</span>
+              <span className="muted small">Net carbs ({pct(result.carbs_g, 4)}%)</span>
             </div>
             <div className="stat-fat">
               <strong>{result.fat_g} g</strong>
-              <span className="muted small">Fat ({split.fat}%)</span>
+              <span className="muted small">Fat ({pct(result.fat_g, 9)}%)</span>
             </div>
           </div>
           <p className="muted small">

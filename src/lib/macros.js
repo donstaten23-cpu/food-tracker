@@ -20,14 +20,24 @@ export const GOALS = [
   { id: 'gain', label: 'Weight gain (1 lb / week)', delta: 500 },
 ]
 
-// Percent of calories from carbs / protein / fat (each set adds to 100).
-export const SPLITS = [
-  { id: 'balanced', label: 'Balanced', carbs: 40, protein: 30, fat: 30 },
-  { id: 'high-protein', label: 'High protein', carbs: 35, protein: 40, fat: 25 },
-  { id: 'low-carb', label: 'Low carb', carbs: 25, protein: 35, fat: 40 },
-  { id: 'keto', label: 'Keto', carbs: 5, protein: 25, fat: 70 },
-  { id: 'low-fat', label: 'Low fat', carbs: 60, protein: 25, fat: 15 },
+// Protein is set by body weight (grams per lb), not by calories, so it
+// doesn't balloon when calories are high.
+export const PROTEIN_LEVELS = [
+  { id: 'low', label: 'Basic (0.6 g per lb)', perLb: 0.6 },
+  { id: 'recommended', label: 'Recommended (0.8 g per lb)', perLb: 0.8 },
+  { id: 'high', label: 'High (1 g per lb)', perLb: 1 },
 ]
+
+// How the calories left after protein are shared between carbs and fat.
+export const SPLITS = [
+  { id: 'balanced', label: 'Balanced', carbShare: 0.55 },
+  { id: 'low-carb', label: 'Lower carb', carbShare: 0.35 },
+  { id: 'keto', label: 'Keto', carbShare: 0.07 },
+  { id: 'low-fat', label: 'Lower fat', carbShare: 0.75 },
+]
+
+// Protein never takes more than this share of calories (matters on small budgets).
+const MAX_PROTEIN_SHARE = 0.4
 
 export const lbToKg = (lb) => lb * 0.45359237
 export const inchesToCm = (inches) => inches * 2.54
@@ -39,10 +49,11 @@ export function bmr({ sex, age, weightKg, heightCm }) {
 
 // Returns { bmr, maintenance, calories, protein_g, carbs_g, fat_g, floored }.
 // Calories never drop below a commonly used safe minimum (1,200 / 1,500).
-export function calculateMacros({ sex, age, weightKg, heightCm, activityId, goalId, splitId }) {
+export function calculateMacros({ sex, age, weightKg, heightCm, activityId, goalId, splitId, proteinId }) {
   const activity = ACTIVITY_LEVELS.find((a) => a.id === activityId) || ACTIVITY_LEVELS[3]
   const goal = GOALS.find((g) => g.id === goalId) || GOALS[0]
   const split = SPLITS.find((s) => s.id === splitId) || SPLITS[0]
+  const level = PROTEIN_LEVELS.find((p) => p.id === proteinId) || PROTEIN_LEVELS[1]
 
   const base = bmr({ sex, age, weightKg, heightCm })
   const maintenance = base * activity.factor
@@ -50,13 +61,17 @@ export function calculateMacros({ sex, age, weightKg, heightCm, activityId, goal
   const wanted = maintenance + goal.delta
   const calories = Math.round(Math.max(minimum, wanted))
 
+  const weightLb = weightKg / 0.45359237
+  const protein_g = Math.round(Math.min(level.perLb * weightLb, (calories * MAX_PROTEIN_SHARE) / 4))
+  const rest = calories - protein_g * 4
+
   return {
     bmr: Math.round(base),
     maintenance: Math.round(maintenance),
     calories,
-    protein_g: Math.round((calories * split.protein) / 100 / 4),
-    carbs_g: Math.round((calories * split.carbs) / 100 / 4),
-    fat_g: Math.round((calories * split.fat) / 100 / 9),
+    protein_g,
+    carbs_g: Math.round((rest * split.carbShare) / 4),
+    fat_g: Math.round((rest * (1 - split.carbShare)) / 9),
     floored: wanted < minimum,
   }
 }
