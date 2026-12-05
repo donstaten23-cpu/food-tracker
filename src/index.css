@@ -74,6 +74,7 @@ h3 {
 /* --- layout --- */
 
 .app-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1525,4 +1526,22 @@ button.streak-day:active:not(:disabled) .streak-dot {
 }
 .calc-macros strong {
   font-size: 1.25rem;
+}
+
+/* Back button, top left of every page except Home */
+.header-back {
+  position: absolute;
+  left: 6px;
+  bottom: 2px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  border-radius: 999px;
+}
+.header-back:active {
+  background: color-mix(in srgb, var(--accent-strong) 14%, transparent);
 }
