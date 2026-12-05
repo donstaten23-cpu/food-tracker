@@ -46,3 +46,9 @@ export const PlusIcon = () => (
     <path d="M12 5v14M5 12h14" />
   </svg>
 )
+
+export const BackIcon = () => (
+  <svg {...base}>
+    <path d="M15 5 8 12l7 7" />
+  </svg>
+)

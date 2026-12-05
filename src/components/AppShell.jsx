@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import BottomNav from './BottomNav'
+import { BackIcon } from './Icons'
 import AddEntryModal from './AddEntryModal'
 import { LogContext } from '../context/LogContext'
 import { todayIso, suggestedMeal, validIsoDate } from '../lib/nutrition'
@@ -12,7 +13,7 @@ const SWIPE_MIN_X = 70 // px of horizontal travel
 const SWIPE_MAX_MS = 700
 
 export default function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [version, setVersion] = useState(0)
@@ -62,9 +63,21 @@ export default function AppShell() {
     if (next) navigate(next)
   }
 
+  // Back goes to the previous screen; if this page was opened directly (no
+  // history in the app), fall back to Home.
+  function goBack() {
+    if (key === 'default') navigate('/', { replace: true })
+    else navigate(-1)
+  }
+
   return (
     <LogContext.Provider value={ctx}>
       <header className="app-header">
+        {pathname !== '/' && (
+          <button type="button" className="header-back" onClick={goBack} aria-label="Go back">
+            <BackIcon />
+          </button>
+        )}
         <span className="nav-brand">Don's Macro Tracker</span>
       </header>
 
