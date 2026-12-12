@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import { round, scaleMacros, sumMacros } from '../lib/nutrition'
 import { servingOptions, convertQuantity } from '../lib/servings'
+import OnlineSearch from './OnlineSearch'
 
 const EMPTY_EXACT = {
   name: '',
@@ -23,6 +24,8 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
   // --- new food tab ---
   const [exact, setExact] = useState(EMPTY_EXACT)
   const [saveAsPreset, setSaveAsPreset] = useState(true)
+  const [pickedNote, setPickedNote] = useState('') // shown after filling the form from a search result
+  const [onlineQuery, setOnlineQuery] = useState('') // carried over from Quick add's "No match"
 
   // --- quick add tab ---
   const [favorites, setFavorites] = useState([])
@@ -287,7 +290,20 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
               </p>
             )}
             {!favoritesLoading && favorites.length > 0 && filteredFavorites.length === 0 && (
-              <p className="muted">No match — add it under "New food".</p>
+              <p className="muted">
+                No match — add it under "New food", or{' '}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    setOnlineQuery(search.trim())
+                    setTab('exact')
+                  }}
+                >
+                  search online for "{search.trim()}"
+                </button>
+                .
+              </p>
             )}
             <div className="favorites-list">
               {filteredFavorites.map((food) => {
@@ -384,6 +400,18 @@ export default function AddEntryModal({ mealType, date, onClose, onLogged }) {
 
         {tab === 'exact' && (
           <form className="tab-panel" onSubmit={handleSaveExact}>
+            <OnlineSearch
+              initialQuery={onlineQuery}
+              onPick={(form, raw) => {
+                setExact({ ...EMPTY_EXACT, ...form })
+                setPickedNote(
+                  raw.estimate
+                    ? `Filled from ${raw.source}: ${raw.note} Check the numbers before saving.`
+                    : `Filled from ${raw.source}. Check the numbers before saving.`
+                )
+              }}
+            />
+            {pickedNote && <p className="muted small picked-note">{pickedNote}</p>}
             <p className="muted small">Enter the numbers once (from a label, a recipe, or wherever you look it up).</p>
             <label className="checkbox-row">
               <input

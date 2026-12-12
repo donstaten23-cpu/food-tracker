@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../context/AuthContext'
 import ImportFoods from '../components/ImportFoods'
+import OnlineSearchSettings from '../components/OnlineSearchSettings'
 
 export default function Settings() {
   const { user, household } = useAuth()
@@ -89,6 +90,8 @@ export default function Settings() {
           "Net Carbs" on Today is total carbs minus fiber, logged per food under "Fiber (g)".
         </p>
       </section>
+
+      <OnlineSearchSettings />
 
       <ImportFoods />
 

@@ -94,6 +94,15 @@ and targets stay separately owned/editable.
 Over time nearly everything you eat regularly ends up in Quick add, so
 logging becomes mostly one-tap.
 
+## Online food search
+
+The New food tab can look foods up for you. It asks your own Google Apps
+Script (`apps-script/usda-lookup.gs`), which holds the USDA key privately, so
+the key never ships in the app. Deploy the script as a web app (Execute as
+Me, access Anyone), then paste its URL under Settings → Online food search.
+Results come from USDA, then Open Food Facts; if nothing matches exactly it
+falls back to the closest generic match and labels it an estimate.
+
 ## Deploying
 
 This is a static Vite build (`npm run build` → `dist/`) — deploy it anywhere
