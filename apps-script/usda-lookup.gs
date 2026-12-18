@@ -27,6 +27,16 @@
  *   - Publish, then in the tracker sync with "Update foods I already have"
  *     ticked. Foods you already logged keep the numbers they had.
  *
+ * Search from the tracker app (optional):
+ *   The same script can answer searches typed into the tracker's New food
+ *   tab, so you never open the sheet. Deploy > New deployment > Web app,
+ *   Execute as: Me, Who has access: Anyone. Copy the Web app URL into the
+ *   tracker (Settings > Online food search). The USDA key stays here.
+ *   Optional: add a script property SEARCH_TOKEN and paste the same value
+ *   into the tracker, so only your app can use your quota.
+ *   After editing this script, use Deploy > Manage deployments > Edit >
+ *   New version so the web app picks up the change.
+ *
  * Servings: results come back in everyday units, not grams. Generic foods use
  * a typical-size table (HOUSEHOLD, below) and the unit says so, e.g.
  * "slice (typical, ~28 g)", which shows in the tracker next to the food.
@@ -536,4 +546,137 @@ function addCheckedToFoods() {
 
 function foodKey_(name, brand) {
   return String(name).trim().toLowerCase() + '|' + String(brand || '').trim().toLowerCase();
+}
+
+
+// ---------- Web app: search from the tracker ----------
+//
+// GET <web app url>?q=chicken+street+taco[&token=...]
+// -> { ok: true, results: [ { name, brand, quantity, unit, calories,
+//      protein_g, carbs_g, fiber_g, fat_g, source, estimate, note } ] }
+//
+// Sources, in order: USDA (generic and branded foods), then, when USDA has
+// nothing, a looser USDA search for the closest generic match, then Open Food
+// Facts (packaged foods, no key needed). Closest matches are flagged as
+// estimates so the app can say so.
+
+var CACHE_SECONDS = 6 * 60 * 60;
+
+function doGet(e) {
+  var params = (e && e.parameter) || {};
+  try {
+    var token = PropertiesService.getScriptProperties().getProperty('SEARCH_TOKEN');
+    if (token && params.token !== token) return json_({ ok: false, error: 'Wrong or missing token.' });
+
+    var query = String(params.q || '').trim();
+    if (query.length < 2) return json_({ ok: false, error: 'Type at least 2 letters.' });
+    if (query.length > 100) query = query.slice(0, 100);
+
+    var cache = CacheService.getScriptCache();
+    var cacheKey = 'q:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, query.toLowerCase()));
+    var cached = cache.get(cacheKey);
+    if (cached) return ContentService.createTextOutput(cached).setMimeType(ContentService.MimeType.JSON);
+
+    var results = webSearch_(query);
+    var text = JSON.stringify({ ok: true, results: results });
+    if (text.length < 90000) cache.put(cacheKey, text, CACHE_SECONDS);
+    return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return json_({ ok: false, error: String(err.message || err) });
+  }
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function webSearch_(query) {
+  var key = PropertiesService.getScriptProperties().getProperty('USDA_API_KEY');
+  var results = [];
+
+  if (key) {
+    results = usdaResults_(query, query, key, false);
+
+    // Nothing found: drop leading words one at a time ("Superica chicken
+    // street taco" -> "chicken street taco" -> "street taco") and flag the
+    // matches as closest-generic estimates.
+    var words = query.split(/\s+/);
+    for (var drop = 1; !results.length && drop <= 2 && words.length - drop >= 2; drop++) {
+      var looser = words.slice(drop).join(' ');
+      results = usdaResults_(looser, query, key, true);
+    }
+  }
+
+  if (results.length < 3) {
+    try {
+      results = results.concat(openFoodFactsResults_(query)).slice(0, RESULTS_PER_SEARCH + 4);
+    } catch (err) {
+      // Open Food Facts is a bonus; ignore its failures.
+    }
+  }
+  return results;
+}
+
+function usdaResults_(searchText, originalQuery, key, estimate) {
+  return searchUsda_(searchText, key).map(function (food) {
+    var row = foodToResultRow_(originalQuery, food);
+    // row: [add, search, fdc_id, type, name, brand, quantity, unit, cal, protein, carbs, fiber, fat]
+    return {
+      name: row[4],
+      brand: row[5],
+      quantity: row[6],
+      unit: row[7],
+      calories: row[8],
+      protein_g: row[9],
+      carbs_g: row[10],
+      fiber_g: row[11],
+      fat_g: row[12],
+      source: 'USDA ' + row[3],
+      estimate: !!estimate,
+      note: estimate ? 'Closest match for "' + searchText + '" (no exact result for "' + originalQuery + '")' : '',
+    };
+  });
+}
+
+function openFoodFactsResults_(query) {
+  var url =
+    'https://world.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=6' +
+    '&fields=product_name,brands,serving_size,serving_quantity,nutriments' +
+    '&search_terms=' + encodeURIComponent(query);
+  var response = UrlFetchApp.fetch(url, {
+    headers: { 'User-Agent': 'DonsMacroTracker/1.0 (personal food tracker)' },
+    muteHttpExceptions: true,
+  });
+  if (response.getResponseCode() !== 200) return [];
+  var products = (JSON.parse(response.getContentText()).products || []);
+
+  var out = [];
+  products.forEach(function (p) {
+    var n = p.nutriments || {};
+    var name = String(p.product_name || '').trim();
+    if (!name) return;
+    var servingG = Number(p.serving_quantity) || 0;
+    var perServing = servingG > 0 && n['energy-kcal_serving'] !== undefined;
+    var pick = function (field) {
+      var v = perServing ? n[field + '_serving'] : n[field + '_100g'];
+      return round_(Number(v) || 0);
+    };
+    var kcal = pick('energy-kcal');
+    if (!kcal) return; // no usable calories
+    out.push({
+      name: name,
+      brand: String(p.brands || '').split(',')[0].trim(),
+      quantity: perServing ? 1 : 100,
+      unit: perServing ? 'serving (' + (p.serving_size || servingG + ' g') + ')' : 'g',
+      calories: kcal,
+      protein_g: pick('proteins'),
+      carbs_g: pick('carbohydrates'),
+      fiber_g: pick('fiber'),
+      fat_g: pick('fat'),
+      source: 'Open Food Facts',
+      estimate: false,
+      note: '',
+    });
+  });
+  return out;
 }
