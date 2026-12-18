@@ -1,7 +1,11 @@
-// Online food search: asks your own Google Apps Script web app (which holds
-// the private USDA key) for matches. The app never sees the key.
+// Online food search. Two ways, both keeping the key out of the app's code:
+//  - a USDA key saved on this device -> the app asks USDA directly
+//  - otherwise your own Google Apps Script web app, which holds the key
+
+import { searchDirect } from './usdaSearch'
 
 const URL_KEY = 'foodTracker.searchUrl'
+const USDA_KEY = 'foodTracker.usdaKey'
 const TOKEN_KEY = 'foodTracker.searchToken'
 
 function read(key) {
@@ -21,9 +25,16 @@ function write(key, value) {
   }
 }
 
-export const getSearchConfig = () => ({ url: read(URL_KEY), token: read(TOKEN_KEY) })
+export const getSearchConfig = () => ({ url: read(URL_KEY), token: read(TOKEN_KEY), usdaKey: read(USDA_KEY) })
 
-export function saveSearchConfig({ url, token }) {
+// True when either way of searching is set up.
+export function searchConfigured() {
+  const { url, usdaKey } = getSearchConfig()
+  return !!usdaKey || /^https:\/\//i.test(url)
+}
+
+export function saveSearchConfig({ url, token, usdaKey }) {
+  write(USDA_KEY, (usdaKey || '').trim())
   write(URL_KEY, (url || '').trim())
   write(TOKEN_KEY, (token || '').trim())
 }
@@ -49,7 +60,11 @@ export function resultToForm(r) {
 
 // Returns an array of results, or throws an Error with a friendly message.
 export async function searchOnline(query, { signal } = {}) {
-  const { url, token } = getSearchConfig()
+  const { url, token, usdaKey } = getSearchConfig()
+
+  // A key saved on this device means the app asks USDA itself.
+  if (usdaKey) return searchDirect(query.trim(), usdaKey, { signal })
+
   if (!/^https:\/\//i.test(url)) throw new Error('Online search isn\'t set up yet.')
 
   const target = new URL(url)

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getSearchConfig, searchOnline, resultToForm } from '../lib/onlineSearch'
+import { searchConfigured, searchOnline, resultToForm } from '../lib/onlineSearch'
 import { round } from '../lib/nutrition'
 
 // Search box for the New food tab. Picking a result fills the form; nothing
 // is saved until you press the form's own button.
 export default function OnlineSearch({ initialQuery = '', onPick }) {
-  const configured = /^https:\/\//i.test(getSearchConfig().url)
+  const configured = searchConfigured()
   const [query, setQuery] = useState(initialQuery)
   const [results, setResults] = useState(null) // null = haven't searched
   const [busy, setBusy] = useState(false)
